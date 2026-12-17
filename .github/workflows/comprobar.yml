@@ -1,0 +1,27 @@
+name: Comprobar el servidor
+
+on:
+  workflow_dispatch:
+    inputs:
+      ip:
+        description: "IP del servidor (vacío = usar el dominio)"
+        default: "45.79.5.13"
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Estado del servidor
+        run: |
+          IP="${{ inputs.ip }}"
+          if [ -n "$IP" ]; then BASE="http://$IP"; H="-H Host:thecubancouple.com"; else BASE="https://thecubancouple.com"; H=""; fi
+          echo "== estado"; curl -s -m 15 $H "$BASE/_estado.txt" || echo "sin respuesta"
+          echo; echo "== paginas"
+          for p in / /en/ /biblioteca/ /cursos/opciones-7-dias/ /articulos/spx-ndx/ /herramientas/spx-ndx/ /privacidad/ /sitemap.xml /no-existe; do
+            printf '%-30s %s\n' "$p" "$(curl -s -o /dev/null -m 15 -w '%{http_code}' $H "$BASE$p")"
+          done
+          echo "== formulario (correo no valido, debe dar 400)"
+          curl -s -m 15 $H -X POST -H 'Content-Type: application/json' -d '{"email":"x"}' "$BASE/api/subscribe"; echo
+          echo "== titulo portada"; curl -s -m 15 $H "$BASE/" | grep -o '<title>[^<]*' | head -1
+          echo "== anuncio"; curl -s -m 15 $H "$BASE/" | grep -o 'Conoce Grafitto' | head -1
+          echo "== dns"; dig +short A thecubancouple.com; dig +short A www.thecubancouple.com
